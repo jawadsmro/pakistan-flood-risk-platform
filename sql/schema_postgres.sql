@@ -23,6 +23,10 @@ CREATE TABLE IF NOT EXISTS weather_daily (
     precipitation_hours       DOUBLE PRECISION CHECK (precipitation_hours BETWEEN 0 AND 24),
     wind_speed_10m_max        DOUBLE PRECISION CHECK (wind_speed_10m_max >= 0),
     et0_fao_evapotranspiration DOUBLE PRECISION,
+    soil_moisture_0_to_7cm_mean  DOUBLE PRECISION
+        CHECK (soil_moisture_0_to_7cm_mean BETWEEN 0 AND 1),
+    soil_moisture_7_to_28cm_mean DOUBLE PRECISION
+        CHECK (soil_moisture_7_to_28cm_mean BETWEEN 0 AND 1),
     ingested_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (location, date)
 );
