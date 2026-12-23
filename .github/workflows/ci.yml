@@ -10,3 +10,5 @@ jobs:
           python-version: "3.12"
       - run: pip install pandas numpy requests scikit-learn joblib pytest
       - run: pytest -q
+        env:
+          PYTHONPATH: .
