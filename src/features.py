@@ -81,7 +81,7 @@ def build_features(
     )
 
     month = df["date"].dt.month
-    dayofyear = df["date"].dt.dayofyear
+    dayofyear = df["date"].dt.day_of_year  # pandas >= 2.2 spelling
     df["month_sin"] = np.sin(2 * np.pi * month / 12)
     df["month_cos"] = np.cos(2 * np.pi * month / 12)
     df["dayofyear_sin"] = np.sin(2 * np.pi * dayofyear / 365.25)
