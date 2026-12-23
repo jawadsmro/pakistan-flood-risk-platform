@@ -28,6 +28,10 @@ NUMERIC_FEATURES = [
     "precip_roll_30d",
     "rainy_days_7d",
     "temp_roll_7d",
+    "soil_moisture_0_to_7cm_mean",
+    "soil_moisture_7_to_28cm_mean",
+    "soil_moisture_roll_7d",
+    "saturation_index",
     "month_sin",
     "month_cos",
     "dayofyear_sin",
@@ -41,7 +45,10 @@ TARGET = "heavy_rain_tomorrow"
 def build_features(
     frame: pd.DataFrame,
     threshold_mm: float = HEAVY_RAIN_THRESHOLD_MM,
+    require_target: bool = True,
 ) -> pd.DataFrame:
+    """Build features; with require_target=False keep rows whose tomorrow is
+    still unknown (live forecasting), labelling them with NaN target."""
     df = frame.copy()
     df["date"] = pd.to_datetime(df["date"])
     df = df.sort_values(["location", "date"]).reset_index(drop=True)
@@ -63,6 +70,15 @@ def build_features(
     df["temp_roll_7d"] = grouped["temperature_2m_mean"].transform(
         lambda s: s.rolling(7, min_periods=7).mean()
     )
+    df["soil_moisture_roll_7d"] = grouped[
+        "soil_moisture_0_to_7cm_mean"
+    ].transform(lambda s: s.rolling(7, min_periods=7).mean())
+    # Antecedent rain falling on already-saturated soil is the classic
+    # flood-generating combination; make that interaction explicit so even
+    # the linear model can use it.
+    df["saturation_index"] = (
+        df["precip_roll_7d"] * df["soil_moisture_0_to_7cm_mean"]
+    )
 
     month = df["date"].dt.month
     dayofyear = df["date"].dt.dayofyear
@@ -75,9 +91,11 @@ def build_features(
     df["precip_tomorrow"] = precip.shift(-1)
     df[TARGET] = (df["precip_tomorrow"] >= threshold_mm).astype(int)
 
-    # Drop warm-up rows (incomplete rolling windows) and the final day per
-    # location, whose tomorrow is unknown.
-    df = df.dropna(subset=FEATURE_COLUMNS + ["precip_tomorrow"])
+    # Drop warm-up rows (incomplete rolling windows). In training mode also
+    # drop the final day per location, whose tomorrow is unknown; in live
+    # forecasting mode that row is exactly the one we need to score.
+    required = FEATURE_COLUMNS + (["precip_tomorrow"] if require_target else [])
+    df = df.dropna(subset=required)
     return df.reset_index(drop=True)
 
 

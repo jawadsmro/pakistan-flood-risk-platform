@@ -17,7 +17,9 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from src.config import LOCATIONS, METRICS_PATH, MODEL_PATH
+from src.alerts import alert_messages
 from src.features import FEATURE_COLUMNS, risk_band
+from src.forecast import predict_outlook
 
 app = FastAPI(
     title="Pakistan Heavy-Rain Risk API",
@@ -62,6 +64,9 @@ class PredictionRequest(BaseModel):
     precip_roll_30d: float = Field(ge=0)
     rainy_days_7d: float = Field(ge=0, le=7)
     temp_roll_7d: float
+    soil_moisture_0_to_7cm_mean: float = Field(ge=0, le=1)
+    soil_moisture_7_to_28cm_mean: float = Field(ge=0, le=1)
+    soil_moisture_roll_7d: float = Field(ge=0, le=1)
 
 
 @app.get("/health")
@@ -105,6 +110,9 @@ def predict(request: PredictionRequest) -> dict:
     row["month_sin"] = math.sin(2 * math.pi * when.month / 12)
     row["month_cos"] = math.cos(2 * math.pi * when.month / 12)
     dayofyear = when.timetuple().tm_yday
+    row["saturation_index"] = (
+        row["precip_roll_7d"] * row["soil_moisture_0_to_7cm_mean"]
+    )
     row["dayofyear_sin"] = math.sin(2 * math.pi * dayofyear / 365.25)
     row["dayofyear_cos"] = math.cos(2 * math.pi * dayofyear / 365.25)
 
@@ -115,8 +123,29 @@ def predict(request: PredictionRequest) -> dict:
         "date": str(when),
         "heavy_rain_tomorrow_probability": round(probability, 4),
         "risk_band": risk_band(probability),
+        "alerts": alert_messages(
+            request.location,
+            probability,
+            str(when.fromordinal(when.toordinal() + 1)),
+        ),
         "warning": (
             "Prototype estimate of heavy rain only. "
             "Not an official flood forecast or emergency alert."
         ),
     }
+
+
+@app.get("/forecast/{location_name}")
+def live_forecast(location_name: str) -> dict:
+    """Live 7-day heavy-rain outlook for one configured location."""
+    matches = [loc for loc in LOCATIONS if loc.name == location_name]
+    if not matches:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown location. Choose one of: {[loc.name for loc in LOCATIONS]}",
+        )
+    try:
+        outlook = predict_outlook(matches[0], model=get_model())
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"location": location_name, "outlook": outlook}

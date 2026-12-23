@@ -52,4 +52,8 @@ DAILY_VARIABLES: tuple[str, ...] = (
     "precipitation_hours",
     "wind_speed_10m_max",
     "et0_fao_evapotranspiration",
+    # Soil moisture is the v1.1 addition: saturated ground converts heavy
+    # rain into runoff/flooding far more readily than dry ground.
+    "soil_moisture_0_to_7cm_mean",
+    "soil_moisture_7_to_28cm_mean",
 )
