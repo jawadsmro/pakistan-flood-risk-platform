@@ -1,7 +1,7 @@
 # Pakistan Heavy-Rain & Flood-Risk Data Platform
 
 A data-engineering and machine-learning portfolio project that ingests historical
-daily weather for selected Pakistani cities/districts, validates and stores it in
+daily weather and soil moisture for selected Pakistani cities/districts, validates and stores it in
 a relational database, engineers leakage-safe time-series features, and compares
 models that estimate the probability of a **heavy-rain day tomorrow**
 (precipitation ≥ 25 mm by default).
@@ -11,6 +11,24 @@ models that estimate the probability of a **heavy-rain day tomorrow**
 > Real flood risk also depends on river discharge, soil moisture, elevation,
 > drainage, land use, and exposed population. Those are documented roadmap items,
 > not claimed features.
+
+## Results (v1.1, verified run)
+
+- **36,530** daily records, 10 locations, 2015–2024, zero missing values
+  after validation; 312 heavy-rain days (≥25 mm).
+- Selected model: **logistic regression** — it beat gradient boosting on
+  validation PR-AUC (0.0751 vs 0.0741), so the simpler model shipped.
+- Held-out test year (2024): **PR-AUC 0.1941** vs a 0.0151 base rate
+  (~12.9× no-skill), ROC-AUC 0.9101, precision 0.238, recall 0.273 at a
+  threshold tuned on validation only.
+- Ablation: adding soil-moisture and saturation features improved test
+  PR-AUC from **0.1365 (v1) to 0.1941 (v1.1)** on the identical temporal
+  split — antecedent soil saturation carries real signal.
+- Full generated report with seasonality, precision–recall and calibration
+  charts, per-location performance, and the largest missed events:
+  [docs/results.md](docs/results.md).
+
+![Heavy-rain seasonality](docs/assets/seasonality.png)
 
 ## Why this project?
 
@@ -55,6 +73,13 @@ python -m src.ingest --start 2015-01-01 --end 2024-12-31
 # 2) Train and evaluate with a temporal split
 python -m src.train
 
+# 2b) Generate the results report and charts (docs/results.md)
+python -m src.report
+
+# 2c) Live 7-day heavy-rain outlook with English/Urdu alert messages
+python -m src.forecast --location Karachi
+python -m src.forecast --all
+
 # 3) Run tests
 pytest -q
 
@@ -88,6 +113,17 @@ Outputs:
 - **Alert threshold:** tuned for F1 on the validation year only, then frozen
   for test. A default 0.5 threshold is meaningless when heavy rain occurs on
   roughly 1% of days.
+- **Soil saturation (v1.1):** daily soil moisture (0–7 cm and 7–28 cm), its
+  7-day mean, and an explicit `saturation_index`
+  (7-day antecedent rain × surface soil moisture) capture the classic
+  flood-generating combination of rain falling on already-wet ground.
+- **Live outlook:** `src/forecast.py` fetches past + forecast weather from
+  Open-Meteo, rebuilds the identical features, and scores the next 7 days.
+  Beyond tomorrow, forecast values become model inputs, so uncertainty
+  compounds — the output states this rather than hiding it.
+- **Bilingual risk communication:** every prediction carries English and
+  Urdu plain-language messages (`src/alerts.py`), worded as heavy-rain
+  guidance with an explicit "not an official flood warning" disclaimer.
 
 ## SQL
 
@@ -108,7 +144,7 @@ API documentation: https://open-meteo.com/en/docs/historical-weather-api
 
 ## Roadmap (not yet built)
 
-1. Add river-discharge / gauge data and soil-moisture features.
+1. Add river-discharge / gauge data (soil-moisture features shipped in v1.1).
 2. Add elevation, distance-to-river, and population-exposure layers (PostGIS).
 3. Replace the heavy-rain proxy with verified flood-event labels.
 4. Scheduled ingestion (Airflow/Dagster) with data-quality alerts.

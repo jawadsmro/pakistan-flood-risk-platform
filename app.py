@@ -40,6 +40,14 @@ st.line_chart(
     local.set_index("date")[["precipitation_sum", "precip_roll_7d"]]
 )
 
+if "soil_moisture_0_to_7cm_mean" in local.columns:
+    st.subheader("Surface soil moisture (0–7 cm, m³/m³)")
+    st.caption(
+        "Saturated soil turns heavy rain into runoff. This v1.1 feature "
+        "lifted test PR-AUC from 0.1365 to 0.1941."
+    )
+    st.line_chart(local.set_index("date")[["soil_moisture_0_to_7cm_mean"]])
+
 st.subheader("Wettest days")
 st.dataframe(
     local.nlargest(10, "precipitation_sum")[
