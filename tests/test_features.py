@@ -25,6 +25,8 @@ def sample_frame(days: int = 60) -> pd.DataFrame:
             "precipitation_hours": 0.0,
             "wind_speed_10m_max": 15.0,
             "et0_fao_evapotranspiration": 4.0,
+            "soil_moisture_0_to_7cm_mean": 0.25,
+            "soil_moisture_7_to_28cm_mean": 0.30,
         }
     )
 
