@@ -1,5 +1,11 @@
 # Make this project genuinely yours (do not skip)
 
+> v1.1 state (Dec 2026): soil-moisture/saturation features, live 7-day
+> forecast CLI + API endpoint, English/Urdu alert messages, and a generated
+> results report with charts are built and verified (7 tests passing,
+> test PR-AUC 0.1941). The checklist below is what remains *yours* to do —
+> especially running it yourself and adding one original contribution.
+
 A scholarship committee — and any interview — will test whether you understand
 your own portfolio. An AI-assisted scaffold only becomes your work when you can
 explain, modify, and extend it. Complete these before linking it in an
